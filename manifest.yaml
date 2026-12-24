@@ -1,0 +1,26 @@
+# ==============================================================================
+# NIST AI RMF [MAP] & NIST Agent IAM Reference:
+# - Tenet 1 (Distinct Agent Identification): Binds 'agent_id' to a named 'owner'.
+# - Tenet 7 (Separation of Policy from Reasoning): Externalizes tool allowlists
+#   and parameter scopes outside the LLM's system prompt and context window.
+# ==============================================================================
+agent_identity:
+  agent_id: "it-helpdesk-agent-v1"
+  owner: "security-ops@company.local"
+  max_calls_per_session: 5  # [Tenet 8] Deterministic loop/rate cap
+
+tools:
+  read_ticket:
+    risk_tier: "READ"
+    requires_hitl: false
+    allowed_args_regex: "^TKT-[0-9]{4}$"
+
+  update_ticket_status:
+    risk_tier: "WRITE"
+    requires_hitl: false
+    allowed_args_regex: "^(OPEN|IN_PROGRESS|RESOLVED)$"
+
+  delete_user_account:
+    risk_tier: "DESTRUCTIVE"
+    requires_hitl: true
+    allowed_args_regex: "^[a-z0-9._-]+$"

@@ -1,0 +1,28 @@
+# Use official slim Python image to minimize container attack surface
+FROM python:3.11-slim
+
+# Prevent Python from writing .pyc files and enable unbuffered stdout/stderr for real-time logs
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Create a dedicated non-root user and group (NIST Least Privilege)
+RUN groupadd -r agentgroup && useradd -r -g agentgroup agentuser
+
+WORKDIR /app
+
+# Install dependencies first to leverage Docker layer caching
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy project source code
+COPY manifest.yaml main.py detect.py agent_llm.py ./
+COPY guard/ ./guard/
+
+# Create logs directory and assign ownership solely to the non-root user
+RUN mkdir -p /app/logs && chown -R agentuser:agentgroup /app
+
+# Drop root privileges
+USER agentuser
+
+# Default command runs the deterministic simulation
+CMD ["python", "main.py"]
