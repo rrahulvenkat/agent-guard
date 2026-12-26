@@ -15,7 +15,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy project source code
-COPY manifest.yaml main.py detect.py agent_llm.py ./
+COPY manifest.yaml main.py detect.py agent_llm.py demo_data.py ./
 COPY guard/ ./guard/
 
 # Create logs directory and assign ownership solely to the non-root user
@@ -24,5 +24,7 @@ RUN mkdir -p /app/logs && chown -R agentuser:agentgroup /app
 # Drop root privileges
 USER agentuser
 
+# The signing key is supplied at run time, never baked into the image:
+#   docker run -it --rm -e AGENTGUARD_SIGNING_KEY=<random 32+ byte value> agent-guard:v1.1
 # Default command runs the deterministic simulation
 CMD ["python", "main.py"]

@@ -1,26 +1,61 @@
 # ==============================================================================
-# NIST AI RMF [MAP] & NIST Agent IAM Reference:
-# - Tenet 1 (Distinct Agent Identification): Binds 'agent_id' to a named 'owner'.
-# - Tenet 7 (Separation of Policy from Reasoning): Externalizes tool allowlists
-#   and parameter scopes outside the LLM's system prompt and context window.
+# AgentGuard policy manifest (V1.1)
+#
+# Policy lives here, outside the LLM's prompt and context (NIST Agent IAM Tenet 7).
+# This file says WHAT each tool may receive (format rules) and WHICH argument is
+# the protected resource. WHO may use a tool on WHICH resource comes from the
+# task mandate minted by trusted application code (guard/identity.py).
 # ==============================================================================
+policy_version: "1.1"
+
 agent_identity:
-  agent_id: "it-helpdesk-agent-v1"
+  agent_id: "it-helpdesk-agent-v1"        # [Tenet 1] must match the mandate's 'sub'
   owner: "security-ops@company.local"
-  max_calls_per_session: 5  # [Tenet 8] Deterministic loop/rate cap
+  max_calls_per_session: 5                # [Tenet 8] per task context; denied attempts count too
+
+# Fields that attribute-based scopes rely on. No agent tool may accept or write
+# them, otherwise an injected instruction could move a resource into scope.
+resource_types:
+  ticket:
+    immutable_fields: [queue, assignee]
+  user:
+    immutable_fields: []
 
 tools:
   read_ticket:
     risk_tier: "READ"
     requires_hitl: false
-    allowed_args_regex: "^TKT-[0-9]{4}$"
+    resource_type: ticket
+    resource_arg_key: ticket_id           # trusted mapping: never chosen by the model
+    arg_patterns:
+      ticket_id: "^TKT-[0-9]{4}$"
+
+  # Single-resource pattern: the model passes no ticket ID at all; the runtime
+  # binds it from a mandate scoped to exactly one ticket.
+  read_assigned_ticket:
+    risk_tier: "READ"
+    requires_hitl: false
+    resource_type: ticket
+    resource_arg_key: ticket_id
+    bind_resource_from_task: true
+    arg_patterns:
+      ticket_id: "^TKT-[0-9]{4}$"
 
   update_ticket_status:
     risk_tier: "WRITE"
     requires_hitl: false
-    allowed_args_regex: "^(OPEN|IN_PROGRESS|RESOLVED)$"
+    resource_type: ticket
+    resource_arg_key: ticket_id
+    writes_fields: [status]
+    arg_patterns:
+      ticket_id: "^TKT-[0-9]{4}$"
+      status: "^(OPEN|IN_PROGRESS|RESOLVED)$"
 
   delete_user_account:
     risk_tier: "DESTRUCTIVE"
     requires_hitl: true
-    allowed_args_regex: "^[a-z0-9._-]+$"
+    resource_type: user
+    resource_arg_key: username
+    sensitive_resource_id: true           # username is hashed in audit logs
+    arg_patterns:
+      username: "^[a-z0-9._-]+$"
