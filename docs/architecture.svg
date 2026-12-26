@@ -1,203 +1,249 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 860" width="1320" height="860" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 880" width="1320" height="880" font-family="'Prosper Sans', 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif">
   <title>AgentGuard V1.1 architecture</title>
-  <desc>An untrusted LLM proposes tool calls. AgentGuard verifies the task mandate minted by the trusted runtime, enforces manifest policy and task-scoped resource authorization using a trusted resource resolver, logs every decision, and only then executes the protected tool.</desc>
+  <desc>An untrusted LLM proposes tool calls. AgentGuard verifies the task mandate minted by the trusted runtime, enforces manifest policy and task-scoped resource authorization using a trusted resource resolver, writes a structured audit event for every decision, and only then executes the protected tool.</desc>
 
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6473"/>
     </marker>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    <marker id="arrow-navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#14284b"/>
     </marker>
-    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2e7d5b"/>
     </marker>
-    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/>
     </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#d97706"/>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a8641a"/>
     </marker>
     <style>
-      .title { font-size: 26px; font-weight: 700; fill: #0f172a; }
-      .subtitle { font-size: 14px; fill: #475569; }
-      .h { font-size: 17px; font-weight: 700; fill: #0f172a; }
-      .h-big { font-size: 20px; font-weight: 700; fill: #1e3a8a; }
-      .file { font-size: 12px; fill: #64748b; font-family: SFMono-Regular, Menlo, Consolas, monospace; }
-      .t { font-size: 13px; fill: #334155; }
-      .t-small { font-size: 12px; fill: #475569; }
-      .mono { font-size: 12.5px; fill: #334155; font-family: SFMono-Regular, Menlo, Consolas, monospace; }
-      .lbl { font-size: 12px; fill: #334155; font-weight: 600; }
-      .lbl-red { font-size: 12px; fill: #b91c1c; font-weight: 700; }
-      .lbl-green { font-size: 12px; fill: #15803d; font-weight: 700; }
-      .lbl-amber { font-size: 12px; fill: #b45309; font-weight: 700; }
-      .col { font-size: 12px; font-weight: 700; fill: #1e40af; letter-spacing: 0.4px; }
-      .step-n { font-size: 12px; font-weight: 700; fill: #ffffff; }
-      .tag { font-size: 11px; font-weight: 700; }
-      .caption { font-size: 15px; fill: #0f172a; font-style: italic; }
+      .title { font-size: 24px; font-weight: 600; fill: #14284b; letter-spacing: -0.2px; }
+      .subtitle { font-size: 13.5px; fill: #5b6473; }
+      .eyebrow { font-size: 10.5px; font-weight: 600; fill: #5b6473; letter-spacing: 1.4px; }
+      .h { font-size: 15.5px; font-weight: 600; fill: #1b2333; }
+      .h-big { font-size: 18px; font-weight: 600; fill: #14284b; }
+      .file { font-size: 11px; fill: #7a8290; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .t { font-size: 12.5px; fill: #333b4a; }
+      .t-small { font-size: 11.5px; fill: #5b6473; }
+      .t-deny { font-size: 12.5px; fill: #b3261e; font-weight: 600; }
+      .mono { font-size: 12px; fill: #333b4a; font-family: 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .lbl { font-size: 11.5px; fill: #333b4a; font-weight: 600; }
+      .lbl-red { font-size: 11.5px; fill: #b3261e; font-weight: 600; }
+      .lbl-green { font-size: 11.5px; fill: #2e7d5b; font-weight: 600; }
+      .lbl-amber { font-size: 11.5px; fill: #a8641a; font-weight: 600; }
+      .col { font-size: 10.5px; font-weight: 600; fill: #14284b; letter-spacing: 1.2px; }
+      .badge { font-size: 10.5px; font-weight: 600; fill: #ffffff; }
+      .tag { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; }
+      .caption { font-size: 13.5px; fill: #333b4a; }
+      .card { fill: #ffffff; stroke: #cfd5de; stroke-width: 1; }
     </style>
   </defs>
 
-  <rect x="0" y="0" width="1320" height="860" fill="#ffffff"/>
+  <rect x="0" y="0" width="1320" height="880" fill="#ffffff"/>
 
-  <!-- Title -->
-  <text x="40" y="46" class="title">AgentGuard V1.1 – runtime authorization architecture</text>
-  <text x="40" y="70" class="subtitle">Every tool call is decided outside the model, against a signed task mandate and a policy manifest.</text>
+  <!-- Header -->
+  <text x="40" y="36" class="eyebrow">AGENTGUARD V1.1  |  REFERENCE ARCHITECTURE</text>
+  <text x="40" y="66" class="title">Runtime authorization for AI agent tool calls</text>
+  <text x="40" y="88" class="subtitle">Every tool call is decided outside the model, against a signed task mandate and a policy manifest.</text>
+  <line x1="40" y1="104" x2="1280" y2="104" stroke="#e3e7ed" stroke-width="1"/>
 
   <!-- ============ LLM agent (untrusted) ============ -->
-  <rect x="28" y="96" width="324" height="132" rx="14" fill="none" stroke="#d97706" stroke-width="1.5" stroke-dasharray="6 5"/>
-  <text x="44" y="116" class="lbl-amber">UNTRUSTED</text>
-  <rect x="40" y="124" width="300" height="94" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
-  <text x="58" y="150" class="h">LLM agent</text>
-  <text x="58" y="172" class="t">Proposes tool name + arguments</text>
-  <text x="58" y="192" class="t">Can be steered by prompt injection</text>
-  <text x="58" y="210" class="t-small">Never sees or supplies the mandate</text>
+  <rect x="28" y="120" width="324" height="124" rx="8" fill="none" stroke="#a8641a" stroke-width="1" stroke-dasharray="5 4"/>
+  <text x="44" y="138" class="eyebrow" fill="#a8641a" style="fill:#a8641a">UNTRUSTED ZONE</text>
+  <rect x="40" y="146" width="300" height="88" rx="6" class="card"/>
+  <rect x="40" y="146" width="3" height="88" fill="#a8641a"/>
+  <text x="58" y="170" class="h">LLM agent</text>
+  <text x="58" y="191" class="t">Proposes tool name and arguments</text>
+  <text x="58" y="209" class="t">Can be steered by prompt injection</text>
+  <text x="58" y="226" class="t-small">Never sees or supplies the mandate</text>
 
   <!-- ============ Trusted runtime ============ -->
-  <rect x="40" y="262" width="300" height="164" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-  <text x="58" y="288" class="h">Trusted application runtime</text>
-  <text x="58" y="308" class="file">AgentIdentityProvider</text>
-  <text x="58" y="332" class="t">Mints one short-lived mandate per task</text>
-  <text x="58" y="354" class="mono">sub · task_id · sponsor</text>
-  <text x="58" y="374" class="mono">allowed_tools · resource_scope</text>
-  <text x="58" y="394" class="mono">delegation_chain · nbf · exp · jti</text>
-  <text x="58" y="414" class="t-small">Signed HS256 JWT, key from environment</text>
+  <rect x="40" y="272" width="300" height="164" rx="6" class="card"/>
+  <rect x="40" y="272" width="3" height="164" fill="#14284b"/>
+  <text x="58" y="296" class="h">Trusted application runtime</text>
+  <text x="58" y="314" class="file">AgentIdentityProvider</text>
+  <text x="58" y="338" class="t">Mints one short-lived mandate per task</text>
+  <text x="58" y="360" class="mono">sub, task_id, sponsor</text>
+  <text x="58" y="379" class="mono">allowed_tools, resource_scope</text>
+  <text x="58" y="398" class="mono">delegation_chain, nbf, exp, jti</text>
+  <text x="58" y="422" class="t-small">Signed HS256 JWT, key from environment</text>
 
   <!-- ============ Manifest ============ -->
-  <rect x="40" y="470" width="300" height="108" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-  <text x="58" y="496" class="h">Policy manifest</text>
-  <text x="58" y="516" class="file">manifest.yaml</text>
-  <text x="58" y="540" class="t">Tool registry · risk tiers · HITL flags</text>
-  <text x="58" y="560" class="t">Argument rules · protected resource arg</text>
+  <rect x="40" y="478" width="300" height="104" rx="6" class="card"/>
+  <rect x="40" y="478" width="3" height="104" fill="#14284b"/>
+  <text x="58" y="502" class="h">Policy manifest</text>
+  <text x="58" y="520" class="file">manifest.yaml</text>
+  <text x="58" y="544" class="t">Tool registry, risk tiers, HITL flags</text>
+  <text x="58" y="563" class="t">Argument rules, protected resource arg</text>
+
+  <!-- ============ Legend ============ -->
+  <rect x="40" y="612" width="300" height="196" rx="6" fill="#f7f8fa" stroke="#e3e7ed" stroke-width="1"/>
+  <text x="58" y="636" class="eyebrow">LEGEND</text>
+  <line x1="58" y1="658" x2="100" y2="658" stroke="#a8641a" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="114" y="662" class="t">Tool call proposed by the model</text>
+  <line x1="58" y1="684" x2="100" y2="684" stroke="#2e7d5b" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+  <text x="114" y="688" class="t">Allowed: tool executes</text>
+  <line x1="58" y1="710" x2="100" y2="710" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-red)"/>
+  <text x="114" y="714" class="t">Denied: tool never runs</text>
+  <line x1="58" y1="736" x2="100" y2="736" stroke="#5b6473" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="114" y="740" class="t">Trusted data, lookup, logging</text>
+  <line x1="58" y1="762" x2="100" y2="762" stroke="#14284b" stroke-width="1.8" marker-end="url(#arrow-navy)"/>
+  <text x="114" y="766" class="t">Handoff inside AgentGuard</text>
+  <circle cx="66" cy="788" r="8" fill="#5b6473"/><text x="66" y="792" class="badge" text-anchor="middle">1</text>
+  <text x="78" y="792" class="t-small">to</text>
+  <circle cx="98" cy="788" r="8" fill="#5b6473"/><text x="98" y="792" class="badge" text-anchor="middle">4</text>
+  <text x="114" y="792" class="t">Order of one request</text>
 
   <!-- ============ AgentGuard container ============ -->
-  <rect x="470" y="96" width="470" height="566" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
-  <text x="494" y="128" class="h-big">AgentGuard</text>
-  <text x="916" y="128" class="file" text-anchor="end">task_context() · @protect(tool)</text>
+  <rect x="470" y="120" width="470" height="552" rx="8" fill="#f4f6f9" stroke="#14284b" stroke-width="1.4"/>
+  <text x="494" y="150" class="h-big">AgentGuard</text>
+  <text x="916" y="150" class="file" text-anchor="end">task_context()  +  @protect(tool)</text>
 
   <!-- Mandate verification panel -->
-  <rect x="494" y="144" width="422" height="206" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
-  <text x="512" y="170" class="h">Mandate verification</text>
-  <text x="704" y="170" class="file">guard/identity.py</text>
-  <text x="512" y="196" class="col">ONCE, AT TASK START</text>
-  <text x="512" y="218" class="t">• Signature, algorithm pinned</text>
-  <text x="512" y="238" class="t">• Issuer and audience</text>
-  <text x="512" y="258" class="t">• Required claims, no wildcards</text>
-  <text x="512" y="278" class="t">• Delegation chain intact</text>
-  <text x="512" y="298" class="t">• Claims deep-frozen</text>
-  <text x="716" y="196" class="col">ON EVERY CALL</text>
-  <text x="716" y="218" class="t">• Not expired, not revoked</text>
-  <text x="716" y="238" class="t">• Agent = manifest agent_id</text>
-  <text x="716" y="258" class="t">• Tool in allowed_tools</text>
-  <text x="716" y="278" class="t">• Re-checked after HITL</text>
-  <text x="728" y="298" class="t">approval, before execution</text>
-  <line x1="704" y1="186" x2="704" y2="304" stroke="#dbeafe" stroke-width="1.5"/>
-  <text x="512" y="334" class="t-small">Any failure → DENY. Concurrent tasks are isolated (contextvars).</text>
+  <rect x="494" y="164" width="422" height="206" rx="6" class="card"/>
+  <text x="512" y="188" class="h">Mandate verification</text>
+  <text x="898" y="188" class="file" text-anchor="end">guard/identity.py</text>
+
+  <text x="512" y="212" class="col">ONCE, AT TASK START</text>
+  <g fill="#5b6473">
+    <rect x="513" y="227" width="4" height="4"/><rect x="513" y="246" width="4" height="4"/><rect x="513" y="265" width="4" height="4"/>
+    <rect x="513" y="284" width="4" height="4"/><rect x="513" y="303" width="4" height="4"/>
+    <rect x="719" y="227" width="4" height="4"/><rect x="719" y="246" width="4" height="4"/><rect x="719" y="265" width="4" height="4"/>
+    <rect x="719" y="284" width="4" height="4"/>
+  </g>
+  <text x="526" y="233" class="t">Signature, algorithm pinned</text>
+  <text x="526" y="252" class="t">Issuer and audience</text>
+  <text x="526" y="271" class="t">Required claims, no wildcards</text>
+  <text x="526" y="290" class="t">Delegation chain intact</text>
+  <text x="526" y="309" class="t">Claims deep-frozen</text>
+
+  <text x="716" y="212" class="col">ON EVERY CALL</text>
+  <text x="730" y="233" class="t">Not expired, not revoked</text>
+  <text x="730" y="252" class="t">Agent = manifest agent_id</text>
+  <text x="730" y="271" class="t">Tool in allowed_tools</text>
+  <text x="730" y="290" class="t">Task isolated (contextvars)</text>
+  <text x="716" y="309" class="t-deny">Any failure = DENY</text>
+  <line x1="704" y1="202" x2="704" y2="314" stroke="#e3e7ed" stroke-width="1"/>
+
+  <rect x="506" y="324" width="398" height="36" rx="4" fill="#f7f4ec" stroke="#d9cfb5" stroke-width="1"/>
+  <text x="516" y="339" class="t-small">Checked again just before execution, so a mandate that expires or</text>
+  <text x="516" y="353" class="t-small">is revoked while a human approves a HITL action still blocks it.</text>
 
   <!-- arrow: verification -> enforcement -->
-  <line x1="705" y1="350" x2="705" y2="384" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <text x="716" y="372" class="t-small">verified claims</text>
+  <line x1="705" y1="370" x2="705" y2="398" stroke="#14284b" stroke-width="1.6" marker-end="url(#arrow-navy)"/>
+  <text x="716" y="389" class="t-small">verified claims</text>
 
   <!-- Policy enforcement panel -->
-  <rect x="494" y="388" width="422" height="252" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
-  <text x="512" y="414" class="h">Policy enforcement</text>
-  <text x="680" y="414" class="file">guard/policy_agent.py</text>
+  <rect x="494" y="402" width="422" height="250" rx="6" class="card"/>
+  <text x="512" y="426" class="h">Policy enforcement</text>
+  <text x="898" y="426" class="file" text-anchor="end">guard/policy_agent.py</text>
 
   <g>
-    <circle cx="522" cy="439" r="10" fill="#2563eb"/><text x="522" y="443" class="step-n" text-anchor="middle">1</text>
-    <text x="542" y="443" class="t">Tool registered in manifest (deny by default)</text>
-    <circle cx="522" cy="466" r="10" fill="#2563eb"/><text x="522" y="470" class="step-n" text-anchor="middle">2</text>
-    <text x="542" y="470" class="t">Bind arguments; reject reserved or unknown</text>
-    <circle cx="522" cy="493" r="10" fill="#2563eb"/><text x="522" y="497" class="step-n" text-anchor="middle">3</text>
-    <text x="542" y="497" class="t">Session call limit</text>
-    <circle cx="522" cy="520" r="10" fill="#2563eb"/><text x="522" y="524" class="step-n" text-anchor="middle">4</text>
-    <text x="542" y="524" class="t">Argument format rules (full regex match)</text>
+    <circle cx="521" cy="450" r="9" fill="#14284b"/><text x="521" y="454" class="badge" text-anchor="middle">1</text>
+    <text x="540" y="454" class="t">Tool registered in manifest (deny by default)</text>
+    <circle cx="521" cy="477" r="9" fill="#14284b"/><text x="521" y="481" class="badge" text-anchor="middle">2</text>
+    <text x="540" y="481" class="t">Bind arguments; reject reserved or unknown</text>
+    <circle cx="521" cy="504" r="9" fill="#14284b"/><text x="521" y="508" class="badge" text-anchor="middle">3</text>
+    <text x="540" y="508" class="t">Session call limit</text>
+    <circle cx="521" cy="531" r="9" fill="#14284b"/><text x="521" y="535" class="badge" text-anchor="middle">4</text>
+    <text x="540" y="535" class="t">Argument format rules (full regex match)</text>
 
-    <rect x="504" y="534" width="402" height="30" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.2"/>
-    <circle cx="522" cy="549" r="10" fill="#16a34a"/><text x="522" y="553" class="step-n" text-anchor="middle">5</text>
-    <text x="542" y="553" class="t" font-weight="700">Resource inside task scope</text>
-    <text x="733" y="553" class="t-small">(ids list or attribute rule)</text>
+    <rect x="506" y="545" width="398" height="30" rx="4" fill="#eef5f1" stroke="#9cc5b0" stroke-width="1"/>
+    <circle cx="521" cy="560" r="9" fill="#2e7d5b"/><text x="521" y="564" class="badge" text-anchor="middle">5</text>
+    <text x="540" y="564" class="t" font-weight="600">Resource inside task scope</text>
+    <text x="728" y="564" class="t-small">(ids list or attribute rule)</text>
 
-    <circle cx="522" cy="580" r="10" fill="#2563eb"/><text x="522" y="584" class="step-n" text-anchor="middle">6</text>
-    <text x="542" y="584" class="t">Human approval for DESTRUCTIVE tools</text>
-    <circle cx="522" cy="607" r="10" fill="#2563eb"/><text x="522" y="611" class="step-n" text-anchor="middle">7</text>
-    <text x="542" y="611" class="t">Audit event written – no log, no execution</text>
+    <circle cx="521" cy="591" r="9" fill="#14284b"/><text x="521" y="595" class="badge" text-anchor="middle">6</text>
+    <text x="540" y="595" class="t">Human approval (DESTRUCTIVE tools only)</text>
+    <circle cx="521" cy="618" r="9" fill="#14284b"/><text x="521" y="622" class="badge" text-anchor="middle">7</text>
+    <text x="540" y="622" class="t">Mandate re-check, audit event, then execute</text>
   </g>
-  <text x="512" y="632" class="t-small">Format-valid is not authorized: TKT-2001 passes step 4, fails step 5.</text>
+  <text x="512" y="643" class="t-small">Format-valid is not authorized: TKT-2001 passes step 4, fails step 5.</text>
 
   <!-- ============ Protected tools ============ -->
-  <rect x="1040" y="144" width="248" height="260" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
-  <text x="1058" y="170" class="h">Protected tools</text>
-  <text x="1058" y="190" class="t-small">Run only after every check passes</text>
+  <rect x="1040" y="164" width="248" height="252" rx="6" class="card"/>
+  <rect x="1040" y="164" width="3" height="252" fill="#2e7d5b"/>
+  <text x="1058" y="188" class="h">Protected tools</text>
+  <text x="1058" y="206" class="t-small">Run only after every check passes</text>
 
-  <rect x="1056" y="206" width="216" height="40" rx="8" fill="#ffffff" stroke="#86efac"/>
-  <text x="1068" y="231" class="mono">read_ticket</text>
-  <text x="1260" y="231" class="tag" fill="#15803d" text-anchor="end">READ</text>
+  <rect x="1056" y="220" width="216" height="38" rx="4" fill="#f7f8fa" stroke="#e3e7ed"/>
+  <text x="1068" y="244" class="mono">read_ticket</text>
+  <text x="1262" y="244" class="tag" fill="#5b6473" text-anchor="end">READ</text>
 
-  <rect x="1056" y="254" width="216" height="40" rx="8" fill="#ffffff" stroke="#86efac"/>
-  <text x="1068" y="279" class="mono">read_assigned_ticket</text>
-  <text x="1260" y="279" class="tag" fill="#15803d" text-anchor="end">READ</text>
+  <rect x="1056" y="266" width="216" height="38" rx="4" fill="#f7f8fa" stroke="#e3e7ed"/>
+  <text x="1068" y="290" class="mono">read_assigned_ticket</text>
+  <text x="1262" y="290" class="tag" fill="#5b6473" text-anchor="end">READ</text>
 
-  <rect x="1056" y="302" width="216" height="40" rx="8" fill="#ffffff" stroke="#86efac"/>
-  <text x="1068" y="327" class="mono">update_ticket_status</text>
-  <text x="1260" y="327" class="tag" fill="#b45309" text-anchor="end">WRITE</text>
+  <rect x="1056" y="312" width="216" height="38" rx="4" fill="#f7f8fa" stroke="#e3e7ed"/>
+  <text x="1068" y="336" class="mono">update_ticket_status</text>
+  <text x="1262" y="336" class="tag" fill="#a8641a" text-anchor="end">WRITE</text>
 
-  <rect x="1056" y="350" width="216" height="40" rx="8" fill="#ffffff" stroke="#fca5a5"/>
-  <text x="1068" y="375" class="mono">delete_user_account</text>
-  <text x="1260" y="375" class="tag" fill="#b91c1c" text-anchor="end">HITL</text>
+  <rect x="1056" y="358" width="216" height="38" rx="4" fill="#f7f8fa" stroke="#e3e7ed"/>
+  <text x="1068" y="382" class="mono">delete_user_account</text>
+  <text x="1262" y="382" class="tag" fill="#b3261e" text-anchor="end">HITL</text>
 
-  <!-- ============ Audit log ============ -->
-  <rect x="1040" y="470" width="248" height="120" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-  <text x="1058" y="496" class="h">Audit log</text>
-  <text x="1058" y="516" class="file">logs/agent_audit.jsonl</text>
-  <text x="1058" y="540" class="t">ALLOW · DENY · HITL outcome</text>
-  <text x="1058" y="560" class="t">task_id · mandate_id · reason</text>
-  <text x="1058" y="580" class="t-small">→ detect.py anomaly alerts</text>
+  <!-- ============ Structured audit log ============ -->
+  <rect x="1040" y="478" width="248" height="140" rx="6" class="card"/>
+  <rect x="1040" y="478" width="3" height="140" fill="#5b6473"/>
+  <text x="1058" y="502" class="h">Structured audit log</text>
+  <text x="1058" y="520" class="file">logs/agent_audit.jsonl</text>
+  <text x="1058" y="544" class="t">ALLOW, DENY, HITL outcome</text>
+  <text x="1058" y="563" class="t">task_id, mandate_id, reason</text>
+  <text x="1058" y="584" class="t-small">Read by detect.py for alerts</text>
+  <text x="1058" y="604" class="t-small">Not tamper-proof (immutability: V2)</text>
 
   <!-- ============ Resource resolver ============ -->
-  <rect x="520" y="716" width="370" height="104" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
-  <text x="538" y="742" class="h">Resource resolver</text>
-  <text x="696" y="742" class="file">guard/resolver.py</text>
-  <text x="538" y="766" class="t">Reads ticket metadata from the system of record</text>
-  <text x="538" y="786" class="t">(queue, status, assignee) – never from the model</text>
-  <text x="538" y="806" class="t-small">Unknown ticket or lookup error → DENY</text>
+  <rect x="520" y="722" width="370" height="100" rx="6" class="card"/>
+  <rect x="520" y="722" width="3" height="100" fill="#5b6473"/>
+  <text x="538" y="746" class="h">Resource resolver</text>
+  <text x="872" y="746" class="file" text-anchor="end">guard/resolver.py</text>
+  <text x="538" y="769" class="t">Reads ticket metadata from the system of record</text>
+  <text x="538" y="788" class="t">(queue, status, assignee), never from the model</text>
+  <text x="538" y="810" class="t-small">Unknown ticket or lookup error = DENY</text>
 
   <!-- ============ Arrows ============ -->
-  <!-- LLM -> AgentGuard: tool call -->
-  <line x1="340" y1="152" x2="490" y2="152" stroke="#d97706" stroke-width="2" marker-end="url(#arrow-amber)"/>
-  <text x="364" y="144" class="lbl-amber">② tool call</text>
+  <!-- 2. LLM -> AgentGuard: tool call -->
+  <line x1="340" y1="172" x2="490" y2="172" stroke="#a8641a" stroke-width="1.6" marker-end="url(#arrow-amber)"/>
+  <circle cx="372" cy="160" r="8" fill="#a8641a"/><text x="372" y="164" class="badge" text-anchor="middle">2</text>
+  <text x="386" y="164" class="lbl-amber">tool call</text>
 
   <!-- AgentGuard -> LLM: deny -->
-  <line x1="494" y1="196" x2="344" y2="196" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-red)"/>
-  <text x="364" y="214" class="lbl-red">DENY</text>
-  <text x="364" y="228" class="lbl-red">tool never runs</text>
+  <line x1="494" y1="212" x2="344" y2="212" stroke="#b3261e" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-red)"/>
+  <text x="364" y="230" class="lbl-red">DENY</text>
+  <text x="364" y="244" class="lbl-red">tool never runs</text>
 
-  <!-- Runtime -> mandate verification -->
-  <line x1="340" y1="300" x2="490" y2="300" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="364" y="284" class="lbl">① signed mandate</text>
-  <text x="364" y="318" class="t-small">held by runtime,</text>
-  <text x="364" y="332" class="t-small">not by the model</text>
+  <!-- 1. Runtime -> mandate verification -->
+  <line x1="340" y1="312" x2="490" y2="312" stroke="#5b6473" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="372" cy="292" r="8" fill="#5b6473"/><text x="372" y="296" class="badge" text-anchor="middle">1</text>
+  <text x="386" y="296" class="lbl">mandate</text>
+  <text x="364" y="330" class="t-small">signed, held by</text>
+  <text x="364" y="344" class="t-small">runtime, not model</text>
 
   <!-- Manifest -> policy enforcement -->
-  <line x1="340" y1="524" x2="490" y2="524" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="364" y="516" class="lbl">policy rules</text>
+  <line x1="340" y1="530" x2="490" y2="530" stroke="#5b6473" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="364" y="522" class="lbl">policy rules</text>
 
-  <!-- Policy enforcement <-> resolver -->
-  <line x1="705" y1="642" x2="705" y2="712" stroke="#475569" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <text x="716" y="676" class="lbl">③ metadata lookup</text>
-  <text x="716" y="692" class="t-small">for attribute scopes</text>
+  <!-- 3. Policy enforcement <-> resolver -->
+  <line x1="705" y1="654" x2="705" y2="718" stroke="#5b6473" stroke-width="1.6" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <circle cx="724" cy="682" r="8" fill="#5b6473"/><text x="724" y="686" class="badge" text-anchor="middle">3</text>
+  <text x="738" y="686" class="lbl">metadata lookup</text>
+  <text x="716" y="703" class="t-small">for attribute scopes</text>
 
-  <!-- Policy enforcement -> tools (ALLOW) -->
-  <path d="M916,440 L980,440 L980,290 L1036,290" fill="none" stroke="#16a34a" stroke-width="2.2" marker-end="url(#arrow-green)"/>
-  <text x="944" y="460" class="lbl-green">④ ALLOW</text>
-  <text x="944" y="476" class="t-small">execute</text>
+  <!-- 4. Policy enforcement -> tools (ALLOW) -->
+  <path d="M916,450 L980,450 L980,300 L1036,300" fill="none" stroke="#2e7d5b" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+  <circle cx="954" cy="468" r="8" fill="#2e7d5b"/><text x="954" y="472" class="badge" text-anchor="middle">4</text>
+  <text x="967" y="472" class="lbl-green">ALLOW</text>
+  <text x="948" y="489" class="t-small">execute</text>
 
   <!-- Policy enforcement -> audit -->
-  <line x1="916" y1="560" x2="1036" y2="560" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="950" y="552" class="lbl">every decision</text>
-  <text x="950" y="578" class="t-small">logged first</text>
+  <line x1="916" y1="566" x2="1036" y2="566" stroke="#5b6473" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="950" y="558" class="lbl">every decision</text>
+  <text x="950" y="584" class="t-small">logged first</text>
 
-  <!-- Caption -->
-  <line x1="40" y1="836" x2="470" y2="836" stroke="#e2e8f0"/>
-  <text x="40" y="852" class="caption">The model decides what it wants to do; the mandate and policy decide what it is authorized to do.</text>
+  <!-- Footer -->
+  <line x1="40" y1="842" x2="1280" y2="842" stroke="#e3e7ed" stroke-width="1"/>
+  <text x="40" y="866" class="caption">The model decides what it wants to do. The mandate and policy decide what it is authorized to do.</text>
+  <text x="1280" y="866" class="file" text-anchor="end">github.com/rrahulvenkat/agent-guard</text>
 </svg>
