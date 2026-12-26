@@ -516,7 +516,8 @@ Places where the build differs from, or adds to, the earlier draft:
 - **Post-approval re-check (revision 3):** expiry and revocation are checked again right before the decision is recorded and the tool runs. A mandate that expires or is revoked while the operator is deciding results in a DENY with the reason "… after operator approval; execution blocked".
 - **Deep-frozen claims (revision 3):** the task context is a frozen dataclass, and its claims are deep-frozen (lists → tuples, dicts → read-only mappings). `current_claims()` returns an independent mutable copy whose changes do not affect enforcement. This protects against accidental or casual modification; it is not a sandbox against deliberate in-process code.
 - **Audit log location:** configurable with `AGENTGUARD_AUDIT_LOG` (default `logs/agent_audit.jsonl`). `detect.py` and the notebook read the same setting.
-- **Deliverables in this repo:** test report in `docs/test-report.txt`, demo output in `docs/demo-output.txt`, architecture diagram and limitations in `README.md`.
+- **Deliverables in this repo:** test report in `docs/test-report.txt`, demo output in `docs/demo-output.txt`, architecture diagram in `docs/architecture.svg` (shown in `README.md`), limitations in `README.md`.
+- **LLM provider:** `agent_llm.py` works with OpenAI or OpenRouter through `llm_config.py` (`OPENAI_API_KEY` / `OPENROUTER_API_KEY`, optional `LLM_PROVIDER`, `LLM_MODEL`). Enforcement is unchanged; only the model endpoint differs.
 
 ---
 

@@ -15,7 +15,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy project source code
-COPY manifest.yaml main.py detect.py agent_llm.py demo_data.py ./
+COPY manifest.yaml main.py detect.py agent_llm.py demo_data.py llm_config.py ./
 COPY guard/ ./guard/
 
 # Create logs directory and assign ownership solely to the non-root user

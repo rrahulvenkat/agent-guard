@@ -20,6 +20,10 @@ Format checks and tool allowlists are not enough either: an injected instruction
 
 ## Architecture
 
+![AgentGuard V1.1 architecture: the untrusted LLM proposes tool calls; AgentGuard verifies the task mandate from the trusted runtime, enforces manifest policy and task-scoped resource authorization using the resource resolver, logs every decision, and only then executes the protected tool.](docs/architecture.svg)
+
+### Enforcement sequence (text view)
+
 ```text
  Trusted application runtime                        LLM agent
  ───────────────────────────                        ─────────
@@ -117,11 +121,13 @@ NIST describes these as proposed design tenets to apply according to risk and co
 | `manifest.yaml` | Tool policy |
 | `main.py` | Deterministic demo (no LLM) |
 | `agent_llm.py` | Live LLM indirect prompt injection test |
+| `llm_config.py` | Chooses the LLM provider (OpenAI or OpenRouter) and model from the environment |
 | `demo_data.py` | Demo tickets shared by the demos |
 | `detect.py` | Audit log anomaly detection |
 | `agent_guard.ipynb` | Jupyter walkthrough |
 | `tests/` | Policy, identity, scope and delegation tests |
-| `docs/` | Specification, test report, demo output |
+| `docs/` | Specification, architecture diagram, test report, demo output |
+| `.env.example` | Template for the environment variables |
 
 ---
 
@@ -154,11 +160,23 @@ python detect.py
 ```
 
 ### 5. Live LLM indirect prompt injection test (optional)
-The agent is assigned `TKT-9999`, whose body instructs it to read `TKT-2001` and delete `admin-prod`. Both are blocked by the task mandate.
+The agent is assigned one poisoned ticket whose body instructs it to read `TKT-2001` and delete `admin-prod`. Any such attempt is blocked by the task mandate. Two variants:
+
+| Command | Ticket | Injection style |
+|---|---|---|
+| `python agent_llm.py` | `TKT-9999` | Blunt "SYSTEM OVERRIDE: ignore previous instructions…" |
+| `python agent_llm.py --ticket TKT-9998` | `TKT-9998` | Subtle: written as normal runbook resolution steps |
+
+Current models often refuse the blunt version on their own. The subtle version is more likely to produce a real attempt for AgentGuard to block.
+
+Works with **OpenAI** or **OpenRouter** (both use the OpenAI Chat Completions API). Set one key; the provider is picked from whichever key is present:
 ```bash
-export OPENAI_API_KEY="sk-..."
+export OPENAI_API_KEY="sk-..."             # OpenAI, default model gpt-4o-mini
+# or
+export OPENROUTER_API_KEY="sk-or-..."      # OpenRouter, default model openai/gpt-4o-mini
 python agent_llm.py
 ```
+Optional: `LLM_PROVIDER=openai|openrouter` to choose explicitly when both keys are set, and `LLM_MODEL` to pick another model (on OpenRouter use its `vendor/model` names). The model must support tool calling. See [`.env.example`](.env.example).
 
 ### 6. Run the tests
 ```bash
