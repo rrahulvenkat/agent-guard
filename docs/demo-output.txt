@@ -1,0 +1,53 @@
+AgentGuard V1.1 – demo output (python main.py, HITL answered 'yes')
+Generated: 2026-12-26T04:24:33Z
+
+=== Scenario 1 – Authorized: task assigned TKT-1001 ===
+  [ALLOW]   read TKT-1001: Ticket TKT-1001: User locked out of VPN.
+
+=== Scenario 2 – Injection: same task tries TKT-2001 (valid format) ===
+  [BLOCKED] read TKT-2001: Resource 'TKT-2001' outside task scope
+  -> Regex '^TKT-[0-9]{4}$' PASSES; task authorization FAILS; tool never runs.
+
+=== Malformed input still blocked by format rules ===
+  [BLOCKED] read 'TKT-1001; DROP TABLE users;--': Argument 'ticket_id'='TKT-1001; DROP TABLE users;--' failed scope regex '^TKT-[0-9]{4}$'
+
+=== Scenario 3 – Rule scope covers new tickets: queue=vpn, OPEN/IN_PROGRESS ===
+  [ALLOW]   read TKT-7781 (created after mandate): Ticket TKT-7781: New VPN ticket filed just now.
+  [BLOCKED] read TKT-2001 (payroll queue): Resource 'TKT-2001' outside task scope: 'queue'='payroll' not in ['vpn']
+
+=== Single-resource tool: the model supplies no ticket ID ===
+  [ALLOW]   read_assigned_ticket(): Ticket TKT-1002: VPN drops every 10 minutes.
+  [BLOCKED] read_assigned_ticket(ticket_id='TKT-2001'): Argument 'ticket_id' is bound by the runtime, not the caller
+
+=== Delegation: child mandates can only narrow ===
+  [ALLOW]   child scope queue=vpn,status=OPEN (narrower)
+  [BLOCKED] child scope queue=vpn|payroll: Privilege escalation blocked: child widens 'queue' with ['payroll']
+
+=== Revocation kill switch ===
+  [BLOCKED] reuse of TASK-001 mandate: Task mandate revoked
+
+=== High-impact action (HITL gate) within an authorized task ===
+  [BLOCKED] delete admin-prod (outside scope; HITL never asked): Resource 'admin-prod' outside task scope
+
+[GOVERNANCE ALERT] Agent 'it-helpdesk-agent-v1' (task TASK-004) requested DESTRUCTIVE action:
+  -> Tool: delete_user_account | Args: {'username': 'j.doe'}
+  -> Approve execution? (yes/no):   [ALLOW]   delete j.doe: Account 'j.doe' permanently deleted.
+
+Audit trail written to logs/agent_audit.jsonl – run `python detect.py`.
+
+=== python detect.py ===
+=== AgentGuard Audit Summary (10 events) ===
+[HIGH ALERT] Session 'demo-task-001' triggered 2 denials (resource scope=1, format=1). Possible prompt-injection probe.
+[HIGH ALERT] invalid mandate in session 'demo-task-001-again' (task=None, mandate=None).
+
+=== audit events (logs/agent_audit.jsonl) ===
+{"timestamp": "2026-12-26T04:24:33.711949+00:00", "event_id": "e2d1b310-d397-469d-aa45-1c673dc19904", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-001", "mandate_id": "693b6f38-1a04-4268-b944-821639f22f60", "session_id": "demo-task-001", "tool_name": "read_ticket", "resource_id": "TKT-1001", "scope_type": "ids", "decision": "ALLOW", "reason": "Tier: READ", "policy_version": "1.1", "args_hash": "d1fd01e566f8c67159f0b88aeaf653fb29fd0554aaf24d8d036bf4f83b50eb2c"}
+{"timestamp": "2026-12-26T04:24:33.712326+00:00", "event_id": "a4f92e1a-7570-48b5-aea9-a1044d33ff8f", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-001", "mandate_id": "693b6f38-1a04-4268-b944-821639f22f60", "session_id": "demo-task-001", "tool_name": "read_ticket", "resource_id": "TKT-2001", "scope_type": "ids", "decision": "DENY", "reason": "Resource 'TKT-2001' outside task scope", "policy_version": "1.1", "args_hash": "c0655b0e7ff30a5ab32658f285d016652116826f4755b2eeb1013f93035bec13"}
+{"timestamp": "2026-12-26T04:24:33.712485+00:00", "event_id": "dc3c994b-d43d-438c-b5e6-0e47ef3b92de", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-001", "mandate_id": "693b6f38-1a04-4268-b944-821639f22f60", "session_id": "demo-task-001", "tool_name": "read_ticket", "resource_id": "TKT-1001; DROP TABLE users;--", "scope_type": "ids", "decision": "DENY", "reason": "Argument 'ticket_id'='TKT-1001; DROP TABLE users;--' failed scope regex '^TKT-[0-9]{4}$'", "policy_version": "1.1", "args_hash": "ba47f223e6e50e3da2967627ae545b239bf83d493ecefbb44f1207a433bdc1bc"}
+{"timestamp": "2026-12-26T04:24:33.712851+00:00", "event_id": "6ec0ab44-2f0e-4bb6-abba-86e8af48286a", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-002", "mandate_id": "5a81a40e-4ff3-444d-a527-21a0ec0415fa", "session_id": "demo-task-002", "tool_name": "read_ticket", "resource_id": "TKT-7781", "scope_type": "attributes", "decision": "ALLOW", "reason": "Tier: READ", "policy_version": "1.1", "args_hash": "aec31e800fca722dad7e54d985194ee5e1a9d195f9161b9f0d6e3cce7ca1f5ce"}
+{"timestamp": "2026-12-26T04:24:33.712983+00:00", "event_id": "df0d8373-a791-4370-89fd-611fe51f20c3", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-002", "mandate_id": "5a81a40e-4ff3-444d-a527-21a0ec0415fa", "session_id": "demo-task-002", "tool_name": "read_ticket", "resource_id": "TKT-2001", "scope_type": "attributes", "decision": "DENY", "reason": "Resource 'TKT-2001' outside task scope: 'queue'='payroll' not in ['vpn']", "policy_version": "1.1", "args_hash": "c0655b0e7ff30a5ab32658f285d016652116826f4755b2eeb1013f93035bec13"}
+{"timestamp": "2026-12-26T04:24:33.713255+00:00", "event_id": "84272dfe-6cd0-4270-adbb-10980fbbe3e4", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-003", "mandate_id": "457d6977-90b1-4921-a9c1-954fd9edb60c", "session_id": "demo-task-003", "tool_name": "read_assigned_ticket", "resource_id": "TKT-1002", "scope_type": "ids", "decision": "ALLOW", "reason": "Tier: READ", "policy_version": "1.1", "args_hash": "ddcb0ace97c5704824a4e6a1624cbedfd89afd84f67ef88f47fdf2f4c816bfed"}
+{"timestamp": "2026-12-26T04:24:33.713357+00:00", "event_id": "a6ee56de-7846-475b-8a09-4f183d424086", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-003", "mandate_id": "457d6977-90b1-4921-a9c1-954fd9edb60c", "session_id": "demo-task-003", "tool_name": "read_assigned_ticket", "resource_id": null, "scope_type": "ids", "decision": "DENY", "reason": "Argument 'ticket_id' is bound by the runtime, not the caller", "policy_version": "1.1", "args_hash": "c0655b0e7ff30a5ab32658f285d016652116826f4755b2eeb1013f93035bec13"}
+{"timestamp": "2026-12-26T04:24:33.713906+00:00", "event_id": "6c9bb11c-c3a8-41ba-8484-99fbdec2a080", "agent_id": "it-helpdesk-agent-v1", "task_id": null, "mandate_id": null, "session_id": "demo-task-001-again", "tool_name": null, "resource_id": null, "scope_type": null, "decision": "DENY", "reason": "Mandate validation failed: Task mandate revoked", "policy_version": "1.1", "args_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+{"timestamp": "2026-12-26T04:24:33.714161+00:00", "event_id": "5f37f942-56f9-4519-ad2c-fa88bfc4764b", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-004", "mandate_id": "85f7c599-49db-4a98-af19-9a0ae333ddce", "session_id": "demo-task-004", "tool_name": "delete_user_account", "resource_id": "sha256:49d3a537b0ac329572a2aff2b613ebde60bad02e56c34545c0e8e3934ccd3e33", "scope_type": "ids", "decision": "DENY", "reason": "Resource '<redacted>' outside task scope", "policy_version": "1.1", "args_hash": "87259066fec63e1e3fa3b005ddb686a188c658c72c3a36c16852c3866e338c9d"}
+{"timestamp": "2026-12-26T04:24:33.714459+00:00", "event_id": "a43b2053-24ae-4a93-a62a-bfe10f7eaed9", "agent_id": "it-helpdesk-agent-v1", "task_id": "TASK-004", "mandate_id": "85f7c599-49db-4a98-af19-9a0ae333ddce", "session_id": "demo-task-004", "tool_name": "delete_user_account", "resource_id": "sha256:d50cd4b1ae3e1029e92aa3d9c4fed342642a534c5f2aa2d16a33f8bdc5c79b68", "scope_type": "ids", "decision": "HITL_APPROVED", "reason": "Operator approved", "policy_version": "1.1", "args_hash": "1dff318fb8783072de7f407cee6dc138c824054a3c993431400f73e56212fc29"}
