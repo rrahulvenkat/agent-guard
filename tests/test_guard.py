@@ -465,3 +465,90 @@ def test_update_ticket_status_changes_only_status(guard, mint, store):
             update_ticket_status(ticket_id="TKT-1001", status="DELETED")
     assert store.get_attributes("ticket", "TKT-1001")["status"] == "RESOLVED"
     assert store.get_attributes("ticket", "TKT-1001")["queue"] == "vpn"
+
+
+# --------------------------------------------------------------------------
+# Hardening: re-check the mandate after human approval
+# --------------------------------------------------------------------------
+def test_mandate_expiring_during_hitl_approval_denied(guard, mint, monkeypatch, events):
+    delete_user_account, calls = delete_tool(guard)
+    with guard.task_context(delete_mandate(mint), session_id="s"):
+        later = identity._now() + 3600
+
+        def slow_operator(_prompt):
+            monkeypatch.setattr(identity, "_now", lambda: later)  # approval took an hour
+            return "yes"
+
+        with patch("builtins.input", side_effect=slow_operator):
+            with pytest.raises(PolicyViolationError, match="expired after operator approval"):
+                delete_user_account(username="temp.user")
+    assert calls == []
+    event = events()[-1]
+    assert event["decision"] == "DENY"
+    assert "after operator approval" in event["reason"]
+
+
+def test_mandate_revoked_during_hitl_approval_denied(guard, mint, provider, events):
+    delete_user_account, calls = delete_tool(guard)
+    mandate = delete_mandate(mint)
+    with guard.task_context(mandate, session_id="s"):
+
+        def operator_after_kill_switch(_prompt):
+            provider.revoke_token(mandate)  # security team pulls the mandate meanwhile
+            return "yes"
+
+        with patch("builtins.input", side_effect=operator_after_kill_switch):
+            with pytest.raises(PolicyViolationError, match="revoked after operator approval"):
+                delete_user_account(username="temp.user")
+    assert calls == []
+    assert events()[-1]["decision"] == "DENY"
+
+
+# --------------------------------------------------------------------------
+# Hardening: deep-frozen authorization claims
+# --------------------------------------------------------------------------
+def test_current_claims_is_a_defensive_copy(guard, mint):
+    read_ticket, calls = make_tool(guard)
+    with guard.task_context(mint(), session_id="s"):
+        copy = guard.current_claims()
+        copy["resource_scope"]["values"].append("TKT-2001")
+        copy["allowed_tools"].append("delete_user_account")
+        copy["exp"] += 10_000
+        with pytest.raises(PolicyViolationError, match="outside task scope"):
+            read_ticket(ticket_id="TKT-2001")
+        assert guard.current_claims()["resource_scope"]["values"] == ["TKT-1001"]
+    assert calls == []
+
+
+def test_internal_claims_cannot_be_mutated(guard, mint):
+    import dataclasses
+
+    read_ticket, calls = make_tool(guard)
+    scope = {"type": "attributes", "match": {"queue": "vpn"}}
+    with guard.task_context(mint(resource_scope=scope), session_id="s"):
+        ctx = guard._context.get()
+        with pytest.raises(TypeError):
+            ctx.claims["allowed_tools"] = ["delete_user_account"]
+        with pytest.raises(AttributeError):
+            ctx.claims["allowed_tools"].append("delete_user_account")
+        with pytest.raises(TypeError):
+            ctx.claims["resource_scope"]["match"]["queue"] = ["vpn", "payroll"]
+        with pytest.raises(TypeError):
+            ctx.claims["resource_scope"]["match"]["queue"] += ("payroll",)  # tuple, read-only mapping
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            ctx.claims = {}
+        with pytest.raises(PolicyViolationError, match="outside task scope"):
+            read_ticket(ticket_id="TKT-2001")  # payroll still out of scope
+    assert calls == []
+
+
+def test_ids_scope_values_are_immutable(guard, mint):
+    read_ticket, calls = make_tool(guard)
+    with guard.task_context(mint(), session_id="s"):
+        values = guard._context.get().claims["resource_scope"]["values"]
+        assert isinstance(values, tuple)
+        with pytest.raises(AttributeError):
+            values.append("TKT-2001")
+        with pytest.raises(PolicyViolationError, match="outside task scope"):
+            read_ticket(ticket_id="TKT-2001")
+    assert calls == []

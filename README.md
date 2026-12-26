@@ -41,7 +41,7 @@ Format checks and tool allowlists are not enough either: an injected instruction
    ticket metadata for rule scopes          │  8. Argument format rules (full match)   │
                                             │  9. Resource inside task scope           │
                                             │ 10. HITL approval (DESTRUCTIVE tools)    │
-                                            │ 11. Write audit event                    │
+                                            │ 11. Re-check mandate, write audit event  │
                                             └───────────────┬──────────────┬───────────┘
                                                             │              │
                                        only if all checks   │              │  every decision
@@ -53,7 +53,9 @@ Format checks and tool allowlists are not enough either: an injected instruction
                                                                   └────────────────────────┘
 ```
 
-Any failed check raises `PolicyViolationError`; the tool function never runs.
+Any failed check raises `PolicyViolationError`; the tool function never runs. The mandate's expiry and revocation are checked again at step 11, immediately before execution, so a mandate that expires or is revoked while a human is deciding on a HITL approval still blocks the action.
+
+The verified claims are deep-frozen for the life of the task (nested lists become tuples, nested objects read-only mappings), and `guard.current_claims()` returns a copy, so application code cannot widen a task's tools or scope by editing them.
 
 ### Resource scopes
 
@@ -127,7 +129,7 @@ NIST describes these as proposed design tenets to apply according to risk and co
 
 ### 1. Local setup
 ```bash
-git clone https://github.com/<your-username>/agent-guard.git
+git clone https://github.com/rrahulvenkat/agent-guard.git
 cd agent-guard
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
@@ -211,6 +213,7 @@ Both ALLOW and DENY decisions are logged, as are failed mandate validations and 
 - **Not backend authorization.** AgentGuard limits the *agent*. The ticket system must still enforce the human sponsor's own permissions; V1.1 does not verify that a mandate stays within them.
 - **In a single process, the JWT signature is not what stops the attack.** The protection comes from trusted code setting the scope where the model cannot reach it. The signature matters once mandates cross a process or trust boundary.
 - **Audit log** is structured and append-only by convention, not tamper-proof.
+- **Frozen claims** guard against accidental or casual modification by application code. They are not a sandbox: Python code running in the same process with deliberate intent can bypass any in-process protection.
 - **HITL** is a console prompt, not an authenticated approval workflow.
 
 ## Roadmap (V2)

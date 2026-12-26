@@ -34,17 +34,43 @@ RESERVED_ARG_NAMES = frozenset({"mandate", "mandate_token", "token", "agent_id",
 _REQUIRED_TOOL_KEYS = ("risk_tier", "requires_hitl", "arg_patterns", "resource_arg_key")
 
 
-@dataclass
+def _deep_freeze(value):
+    """Recursively convert dicts to read-only mappings and lists to tuples."""
+    if isinstance(value, dict):
+        return MappingProxyType({k: _deep_freeze(v) for k, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_deep_freeze(v) for v in value)
+    return value
+
+
+def _thaw(value):
+    """Return an independent, plain (mutable) copy of frozen claims."""
+    if isinstance(value, MappingProxyType):
+        return {k: _thaw(v) for k, v in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw(v) for v in value]
+    return value
+
+
+class _CallCounter:
+    def __init__(self):
+        self._count = 0
+        self._lock = threading.Lock()
+
+    def increment(self) -> int:
+        with self._lock:
+            self._count += 1
+            return self._count
+
+
+@dataclass(frozen=True)
 class _TaskContext:
+    """Authorization state for one task. Frozen: claims cannot be replaced, and the
+    claims themselves are deep-frozen so nested scopes and tool lists cannot be
+    edited to widen permissions."""
     claims: MappingProxyType
     session_id: str
-    call_count: int = 0
-    lock: threading.Lock = field(default_factory=threading.Lock)
-
-    def next_call(self) -> int:
-        with self.lock:
-            self.call_count += 1
-            return self.call_count
+    counter: _CallCounter = field(default_factory=_CallCounter)
 
 
 class AgentGuard:
@@ -129,16 +155,17 @@ class AgentGuard:
             except AuditLogError:
                 pass  # the mandate is rejected either way
             raise
-        ctx = _TaskContext(claims=MappingProxyType(claims), session_id=session_id)
+        ctx = _TaskContext(claims=_deep_freeze(claims), session_id=session_id)
         token = self._context.set(ctx)
         try:
             yield
         finally:
             self._context.reset(token)
 
-    def current_claims(self) -> MappingProxyType | None:
+    def current_claims(self) -> dict | None:
+        """Defensive copy of the active claims. Changing it has no effect on enforcement."""
         ctx = self._context.get()
-        return ctx.claims if ctx else None
+        return _thaw(ctx.claims) if ctx else None
 
     # -------------------------------------------------------------- logging
     def _log(self, ctx, session_id, tool_name, decision, reason, *, args=None,
@@ -200,7 +227,7 @@ class AgentGuard:
         # 1. Must run inside a verified task context.
         if ctx is None:
             deny("No active task mandate")
-        ctx.next_call()  # every attempt counts toward the session limit
+        call_number = ctx.counter.increment()  # every attempt counts toward the session limit
         claims = ctx.claims
 
         # 2. Tool must be registered in the manifest (deny by default).
@@ -244,7 +271,7 @@ class AgentGuard:
             deny(f"Tool '{tool_name}' not granted in task mandate")
 
         # 7. Session call limit.
-        if ctx.call_count > self.max_calls:
+        if call_number > self.max_calls:
             deny(f"Session call limit ({self.max_calls}) exceeded")
 
         # 8. Argument rules (format validation, full match).
@@ -276,12 +303,20 @@ class AgentGuard:
         else:
             decision, reason = "ALLOW", f"Tier: {policy['risk_tier']}"
 
-        # 11. Record the decision before execution; no log entry, no execution.
+        # 11. Re-check the mandate right before authorizing: an approval can take
+        #     minutes, during which the mandate may expire or be revoked.
+        try:
+            self.identity_provider.check_active(claims)
+        except IdentityError as exc:
+            when = " after operator approval" if decision == "HITL_APPROVED" else ""
+            deny(f"{exc}{when}; execution blocked")
+
+        # 12. Record the decision before execution; no log entry, no execution.
         try:
             self._log(ctx, session_id, tool_name, decision, reason, args=raw_args,
                       resource_id=resource_id, sensitive=sensitive)
         except AuditLogError as exc:
             raise PolicyViolationError(f"Audit logging failed; execution blocked ({exc})") from exc
 
-        # 12. Execute.
+        # 13. Execute.
         return func(*bound.args, **bound.kwargs)

@@ -1,6 +1,6 @@
 # AgentGuard – Article 1 Readiness Specification
 
-**Version:** V1.1 (revision 2, as implemented)
+**Version:** V1.1 (revision 3, as implemented)
 **Status:** Implemented. See [Implementation notes](#implementation-notes) for where the build differs from the earlier draft.
 **Scope:** Identity integration · Task authorization · Delegation enforcement · Audit evidence
 **Out of scope:** Production IAM, enterprise key management, distributed revocation, immutable storage, full RAG security.
@@ -92,8 +92,9 @@ with guard.task_context(mandate, session_id="task-session-001"):
 8. Apply the argument format rules. Every argument must fully match its pattern (`re.fullmatch`, which also closes the trailing-newline gap in `^…$` with `re.match`).
 9. Authorize the resource (section 2).
 10. Run HITL if the tool requires it.
-11. Record the decision (section 4).
-12. Run the protected function only if every check passed and the decision was recorded.
+11. Re-check that the mandate has not expired or been revoked. An approval can take minutes, so this runs immediately before authorizing, after any HITL prompt.
+12. Record the decision (section 4).
+13. Run the protected function only if every check passed and the decision was recorded.
 
 **Call counting:** the session counter goes up on every attempt, including denied ones, so that repeated probing uses up the session's quota. Document this behaviour.
 
@@ -349,6 +350,9 @@ Extend `tests/test_guard.py` and add `tests/test_identity.py`. Tests set a rando
 | T17 | Positional call (`read_ticket("TKT-2001")`) cannot skip checks | DENY |
 | T18 | Unexpected or reserved arguments (for example `mandate=...`, `agent_id=...`) | DENY |
 | T19 | Ticket created **after** an `attributes` mandate was issued, matching the rule | ALLOW, which shows no list upkeep is needed |
+| T20 | Mandate expires while waiting for HITL approval | DENY |
+| T21 | Mandate revoked while waiting for HITL approval | DENY |
+| T22 | Mutating `current_claims()` or the nested claims in the task context cannot widen tools or scope | DENY |
 
 ### Most important test: T02
 
@@ -509,6 +513,8 @@ Places where the build differs from, or adds to, the earlier draft:
 - **Delegation of ids from a rule scope:** supported by passing `resource_resolver` and `resource_type` to `mint_task_mandate()`. Each child ID must match the parent's rule when the child is issued.
 - **Redaction:** for `sensitive_resource_id` tools, the resource ID is hashed in `resource_id` **and** removed from the logged `reason` text. The demo surfaced this leak and a test now covers it.
 - **Logged identity on rejected mandates:** a mandate that fails verification (expired, revoked, forged) is logged with `task_id` and `mandate_id` set to `null`, because unverified claims are not trusted even for logging.
+- **Post-approval re-check (revision 3):** expiry and revocation are checked again right before the decision is recorded and the tool runs. A mandate that expires or is revoked while the operator is deciding results in a DENY with the reason "… after operator approval; execution blocked".
+- **Deep-frozen claims (revision 3):** the task context is a frozen dataclass, and its claims are deep-frozen (lists → tuples, dicts → read-only mappings). `current_claims()` returns an independent mutable copy whose changes do not affect enforcement. This protects against accidental or casual modification; it is not a sandbox against deliberate in-process code.
 - **Audit log location:** configurable with `AGENTGUARD_AUDIT_LOG` (default `logs/agent_audit.jsonl`). `detect.py` and the notebook read the same setting.
 - **Deliverables in this repo:** test report in `docs/test-report.txt`, demo output in `docs/demo-output.txt`, architecture diagram and limitations in `README.md`.
 
